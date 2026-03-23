@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <title>文本Diff平台 - 本地文件对比</title>
+  <link rel="stylesheet" href="/static/css/main.css">
+  <link rel="stylesheet" href="/static/css/local_diff.css">
+</head>
+<body>
+<nav class="navbar">
+  <span class="brand">文本 Diff 平台</span>
+  <a href="/svn">SVN 模式</a>
+  <div class="spacer"></div>
+  <span class="user-info" id="nav-user"></span>
+  <a href="/login" id="nav-login" style="display:none">登录</a>
+  <a href="#" id="nav-logout" onclick="logout()" style="display:none">退出</a>
+</nav>
+
+<!-- 上传区域 -->
+<div id="upload-section">
+  <div class="upload-wrap">
+    <h1>本地文件对比</h1>
+    <div class="upload-row">
+      <!-- 新版本 -->
+      <div class="upload-box upload-new">
+        <div class="upload-label">新版本（文件 A）</div>
+        <div class="upload-area" id="drop-a" onclick="document.getElementById('file-a').click()">
+          <div class="upload-icon">📄</div>
+          <div id="file-a-name">点击或拖拽选择文件</div>
+        </div>
+        <input type="file" id="file-a" style="display:none" onchange="onFileSelect('a', this)">
+      </div>
+
+      <div class="upload-vs">VS</div>
+
+      <!-- 旧版本 -->
+      <div class="upload-box upload-old">
+        <div class="upload-label">旧版本（文件 B）</div>
+        <div class="upload-area" id="drop-b" onclick="document.getElementById('file-b').click()">
+          <div class="upload-icon">📄</div>
+          <div id="file-b-name">点击或拖拽选择文件</div>
+        </div>
+        <input type="file" id="file-b" style="display:none" onchange="onFileSelect('b', this)">
+      </div>
+    </div>
+
+    <div class="upload-name-row">
+      <label>会话命名（可选，默认使用旧版本文件名）</label>
+      <input type="text" id="session-name" placeholder="自定义命名...">
+    </div>
+
+    <div id="upload-error" class="error-msg"></div>
+    <button class="btn btn-primary" id="compare-btn" onclick="doCompare()" disabled>开始对比</button>
+
+    <!-- 历史会话 -->
+    <div class="history-section">
+      <h2>历史会话</h2>
+      <div id="session-list"><div class="empty-state">暂无历史记录</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Diff 视图 -->
+<div id="diff-section" style="display:none">
+  <div class="local-diff-layout">
+    <!-- 顶部工具栏 -->
+    <div class="local-diff-toolbar">
+      <button class="btn btn-secondary btn-sm" onclick="backToUpload()">← 重新上传</button>
+      <span class="file-label" id="toolbar-session-name"></span>
+      <div class="stats-bar" id="stats-bar"></div>
+      <div class="spacer"></div>
+      <button class="btn btn-secondary btn-sm" id="btn-toggle-full" onclick="toggleFullContext()">展开全文</button>
+      <button class="btn btn-secondary btn-sm" id="btn-only-del" onclick="filterLines('del')">仅看删减</button>
+      <button class="btn btn-secondary btn-sm" id="btn-only-add" onclick="filterLines('add')">仅看新增</button>
+      <button class="btn btn-secondary btn-sm" id="btn-all" onclick="filterLines('all')" style="display:none">显示全部</button>
+      <span id="diff-status" style="color:var(--color-text-muted);font-size:12px"></span>
+    </div>
+
+    <!-- 分屏diff内容 -->
+    <div class="split-diff-container" id="split-diff-container">
+      <!-- 左侧：新版本 -->
+      <div class="split-pane split-new">
+        <div class="split-pane-header split-new-header">
+          <span class="pane-icon">🟢</span>
+          <span id="pane-a-name">新版本</span>
+        </div>
+        <div class="split-pane-body" id="pane-a-body">
+          <div class="empty-state">加载中...</div>
+        </div>
+      </div>
+
+      <!-- 右侧：旧版本 -->
+      <div class="split-pane split-old">
+        <div class="split-pane-header split-old-header">
+          <span class="pane-icon">🔴</span>
+          <span id="pane-b-name">旧版本</span>
+        </div>
+        <div class="split-pane-body" id="pane-b-body">
+          <div class="empty-state">加载中...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧评论栏 -->
+    <div class="comment-panel" id="local-comment-panel">
+      <div class="comment-panel-header">
+        💬 评论
+        <span id="comment-count" style="background:var(--color-bg-secondary);border-radius:10px;padding:1px 7px;font-size:11px">0</span>
+      </div>
+      <div class="online-users" id="online-users">
+        <span class="online-dot"></span>在线用户：<span id="online-list">-</span>
+      </div>
+      <!-- 评论会话选择 -->
+      <div class="comment-session-select" id="comment-session-select" style="display:none">
+        <label style="font-size:12px;color:var(--color-text-muted)">加载其他会话评论：</label>
+        <select id="session-select-dropdown" onchange="loadSessionComments(this.value)">
+          <option value="">-- 选择会话 --</option>
+        </select>
+      </div>
+      <div id="comment-list"><div class="empty-state">暂无评论</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- 文本选中浮出按钮 -->
+<div id="comment-tooltip" onclick="openCommentModal()">+ 添加评论</div>
+
+<!-- 评论输入弹窗 -->
+<div id="comment-modal">
+  <div class="modal-box">
+    <h4>添加评论</h4>
+    <div class="selected-preview" id="modal-preview"></div>
+    <textarea id="comment-input" placeholder="输入评论内容..."></textarea>
+    <div class="modal-actions">
+      <button class="btn btn-secondary btn-sm" onclick="closeCommentModal()">取消</button>
+      <button class="btn btn-primary btn-sm" onclick="submitComment()">提交</button>
+    </div>
+  </div>
+</div>
+
+<!-- 内嵌登录弹窗 -->
+<div id="login-modal">
+  <div class="modal-box" style="width:340px">
+    <h4>登录</h4>
+    <p style="color:var(--color-text-muted);font-size:12px;margin-bottom:12px">输入用户名即可登录</p>
+    <div class="form-group">
+      <label>用户名</label>
+      <input type="text" id="inline-login-username" placeholder="请输入用户名" onkeydown="if(event.key==='Enter')inlineDoLogin()">
+    </div>
+    <button class="btn btn-primary" style="width:100%" onclick="inlineDoLogin()">登录</button>
+    <div class="error-msg" id="inline-login-error"></div>
+    <div style="text-align:center;margin-top:12px">
+      <a href="#" style="color:var(--color-text-muted);font-size:12px" onclick="closeLoginModal();return false">取消</a>
+    </div>
+  </div>
+</div>
+
+<!-- 重命名弹窗 -->
+<div id="rename-modal">
+  <div class="modal-box" style="width:360px">
+    <h4>修改会话命名</h4>
+    <div class="form-group" style="margin-top:12px">
+      <input type="text" id="rename-input" placeholder="输入新名称...">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary btn-sm" onclick="closeRenameModal()">取消</button>
+      <button class="btn btn-primary btn-sm" onclick="submitRename()">确认</button>
+    </div>
+  </div>
+</div>
+
+<script src="/static/js/loading.js"></script>
+<script src="/static/js/auth.js?v=3"></script>
+<script src="/static/js/local_diff.js?v=3"></script>
+<script src="/static/js/websocket.js?v=3"></script>
+</body>
+</html>

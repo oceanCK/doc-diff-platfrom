@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <title>文本Diff平台</title>
+  <link rel="stylesheet" href="/static/css/main.css">
+</head>
+<body>
+<nav class="navbar">
+  <span class="brand">文本 Diff 平台 - SVN 模式</span>
+  <a href="/">← 本地模式</a>
+  <div class="spacer"></div>
+  <span class="user-info" id="nav-user"></span>
+  <a href="/login" id="nav-login" style="display:none">登录</a>
+  <a href="#" id="nav-logout" onclick="logout()" style="display:none">退出</a>
+</nav>
+
+<div class="page-layout">
+  <!-- SVN 模式内容 -->
+  <main class="main-content" style="margin-left:0">
+    <div class="index-wrap">
+      <h1>搜索文件</h1>
+      <div class="search-bar">
+        <input type="text" id="search-input" placeholder="输入文件名关键字..." onkeydown="if(event.key==='Enter')doSearch()">
+        <button class="btn btn-primary" onclick="doSearch()">搜索</button>
+      </div>
+      <ul class="file-list" id="file-list">
+        <li style="color:#aaa;cursor:default;border:none;background:none">输入关键字后点击搜索</li>
+      </ul>
+
+      <h2 style="margin-top:32px;font-size:18px">📁 仓库文件</h2>
+      <div class="file-tree" id="file-tree">
+        <div style="color:#aaa;padding:10px">加载中...</div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="/static/js/auth.js?v=3"></script>
+<script>
+  // 获取登录态（不强制登录）
+  const token = localStorage.getItem('token');
+  const username = localStorage.getItem('username');
+  
+  // 根据登录状态显示不同的导航
+  if (token && username) {
+    document.getElementById('nav-user').textContent = username;
+    document.getElementById('nav-logout').style.display = '';
+  } else {
+    document.getElementById('nav-user').textContent = '游客';
+    document.getElementById('nav-login').style.display = '';
+  }
+
+  async function doSearch() {
+    const q = document.getElementById('search-input').value.trim();
+    if (!q) return;
+    const res = await fetch(`/files/search?q=${encodeURIComponent(q)}`);
+    if (!res.ok) { alert('搜索失败'); return; }
+    const data = await res.json();
+    const ul = document.getElementById('file-list');
+    if (!data.length) {
+      ul.innerHTML = '<li style="color:#aaa;cursor:default;border:none;background:none">未找到匹配文件</li>';
+      return;
+    }
+    ul.innerHTML = data.map(f => `
+      <li onclick="openFile('${encodeURIComponent(f.path)}')">
+        <span>📄</span>
+        <div>
+          <div class="file-name">${esc(f.name)}</div>
+          <div class="file-path">${esc(f.path)}</div>
+        </div>
+      </li>
+    `).join('');
+  }
+
+  function openFile(encodedPath) {
+    location.href = `/diff?path=${encodedPath}`;
+  }
+
+  function logout() {
+    localStorage.removeItem('token');
+    localStorage.removeItem('username');
+    location.href = '/login';
+  }
+
+  // === 文件树 ===
+  async function loadTree(parentEl, path) {
+    try {
+      const res = await fetch(`/files/tree?path=${encodeURIComponent(path)}`);
+      if (!res.ok) { parentEl.innerHTML = '<div style="color:#e44;padding:4px 16px">加载失败</div>'; return; }
+      const items = await res.json();
+      if (!items.length) {
+        parentEl.innerHTML = '<div style="color:#aaa;padding:4px 16px">空目录</div>';
+        return;
+      }
+      parentEl.innerHTML = items.map(item => {
+        if (item.is_dir) {
+          return `<div class="tree-item tree-folder" data-path="${escAttr(item.path)}">
+            <div class="tree-label" onclick="toggleFolder(this)">
+              <span class="tree-icon">▶</span>
+              <span>📁</span>
+              <span>${esc(item.name)}</span>
+            </div>
+            <div class="tree-children" style="display:none"></div>
+          </div>`;
+        } else {
+          return `<div class="tree-item tree-file" onclick="openFile('${encodeURIComponent(item.path)}')">
+            <span class="tree-icon"></span>
+            <span>📄</span>
+            <span>${esc(item.name)}</span>
+          </div>`;
+        }
+      }).join('');
+    } catch (e) {
+      parentEl.innerHTML = '<div style="color:#e44;padding:4px 16px">加载失败</div>';
+    }
+  }
+
+  async function toggleFolder(labelEl) {
+    const folder = labelEl.parentElement;
+    const children = folder.querySelector('.tree-children');
+    const icon = labelEl.querySelector('.tree-icon');
+    if (children.style.display === 'none') {
+      children.style.display = '';
+      icon.textContent = '▼';
+      if (!children.dataset.loaded) {
+        await loadTree(children, folder.dataset.path);
+        children.dataset.loaded = '1';
+      }
+    } else {
+      children.style.display = 'none';
+      icon.textContent = '▶';
+    }
+  }
+
+  function esc(s) { return s ? s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') : ''; }
+  function escAttr(s) { return s ? s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;') : ''; }
+
+  // 页面加载时加载根目录
+  loadTree(document.getElementById('file-tree'), '');
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <title>文本Diff平台 - 登录</title>
+  <link rel="stylesheet" href="/static/css/main.css">
+</head>
+<body>
+<div class="login-wrap">
+  <div class="login-box card">
+    <h2>文本 Diff 平台</h2>
+    <p style="text-align:center;color:var(--color-text-muted);font-size:13px;margin-bottom:20px">输入用户名即可登录</p>
+
+    <div class="form-group">
+      <label>用户名</label>
+      <input type="text" id="login-username" placeholder="请输入用户名" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <button class="btn btn-primary" style="width:100%" onclick="doLogin()">登录</button>
+    <div class="error-msg" id="login-error"></div>
+  </div>
+</div>
+<script src="/static/js/auth.js?v=3"></script>
+</body>
+</html>

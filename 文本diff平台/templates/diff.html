@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <title>文本Diff平台 - Diff视图</title>
+  <link rel="stylesheet" href="/static/css/main.css">
+  <link rel="stylesheet" href="/static/css/diff.css">
+</head>
+<body>
+<nav class="navbar">
+  <span class="brand">文本 Diff 平台</span>
+  <a href="/">← 返回</a>
+  <div class="spacer"></div>
+  <span class="user-info" id="nav-user"></span>
+  <a href="/login" id="nav-login" style="display:none">登录</a>
+  <a href="#" id="nav-logout" onclick="logout()" style="display:none">退出</a>
+</nav>
+
+<div class="diff-layout">
+  <!-- 顶部工具栏 -->
+  <div class="diff-toolbar">
+    <span class="file-label" id="file-label">{{ path }}</span>
+    <span style="color:var(--color-text-muted)">版本对比：</span>
+    <input type="text" id="r1-input" placeholder="r1" value="{{ r1 }}" style="width:70px">
+    <span style="color:var(--color-text-muted)">→</span>
+    <input type="text" id="r2-input" placeholder="r2" value="{{ r2 }}" style="width:70px">
+    <button class="btn btn-primary btn-sm" onclick="loadDiff()">对比</button>
+    <button class="btn btn-secondary btn-sm" id="toggle-full-btn" onclick="toggleFullContext()" style="display:none">展开全文</button>
+    <div class="spacer"></div>
+    <span id="diff-status" style="color:var(--color-text-muted);font-size:12px"></span>
+  </div>
+
+  <!-- 左侧 SVN Log -->
+  <div class="log-panel">
+    <h3>提交历史</h3>
+    <div id="log-list"><div class="empty-state">加载中...</div></div>
+  </div>
+
+  <!-- 中间 Diff 内容 -->
+  <div class="diff-panel" id="diff-panel">
+    <div class="empty-state">请在上方输入两个版本号后点击「对比」</div>
+  </div>
+
+  <!-- 右侧评论栏 -->
+  <div class="comment-panel">
+    <div class="comment-panel-header">
+      💬 评论
+      <span id="comment-count" style="background:var(--color-bg-secondary);border-radius:10px;padding:1px 7px;font-size:11px">0</span>
+    </div>
+    <div class="online-users" id="online-users">
+      <span class="online-dot"></span>在线用户：<span id="online-list">-</span>
+    </div>
+    <div id="comment-list"><div class="empty-state">暂无评论</div></div>
+  </div>
+</div>
+
+<!-- 文本选中浮出按钮 -->
+<div id="comment-tooltip" onclick="openCommentModal()">+ 添加评论</div>
+
+<!-- 评论输入弹窗 -->
+<div id="comment-modal">
+  <div class="modal-box">
+    <h4>添加评论</h4>
+    <div class="selected-preview" id="modal-preview"></div>
+    <textarea id="comment-input" placeholder="输入评论内容..."></textarea>
+    <div class="modal-actions">
+      <button class="btn btn-secondary btn-sm" onclick="closeCommentModal()">取消</button>
+      <button class="btn btn-primary btn-sm" onclick="submitComment()">提交</button>
+    </div>
+  </div>
+</div>
+
+<!-- 内嵌登录弹窗 -->
+<div id="login-modal">
+  <div class="modal-box" style="width:340px">
+    <h4>登录</h4>
+    <p style="color:var(--color-text-muted);font-size:12px;margin-bottom:12px">输入用户名即可登录</p>
+    <div class="form-group">
+      <label>用户名</label>
+      <input type="text" id="inline-login-username" placeholder="请输入用户名" onkeydown="if(event.key==='Enter')inlineDoLogin()">
+    </div>
+    <button class="btn btn-primary" style="width:100%" onclick="inlineDoLogin()">登录</button>
+    <div class="error-msg" id="inline-login-error"></div>
+    <div style="text-align:center;margin-top:12px">
+      <a href="#" style="color:var(--color-text-muted);font-size:12px" onclick="closeLoginModal();return false">取消</a>
+    </div>
+  </div>
+</div>
+
+<script>
+  // 从模板注入初始参数
+  window.INIT_PATH = {{ path | tojson }};
+  window.INIT_R1 = {{ r1 | tojson }};
+  window.INIT_R2 = {{ r2 | tojson }};
+</script>
+<script src="/static/js/auth.js?v=3"></script>
+<script src="/static/js/diff.js?v=3"></script>
+<script src="/static/js/websocket.js?v=3"></script>
+</body>
+</html>
